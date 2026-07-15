@@ -4,6 +4,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from typing import List, Optional, Dict, Any, Literal
 from backend.services.rag_pipeline import rag_pipeline
+from backend.services.final_decision_pipeline import final_decision_pipeline
 from backend.rag.retriever import retriever
 from backend.config import settings
 
@@ -80,6 +81,38 @@ async def ask_assistant_quick(request: SituationRequest):
         "answer": full_answer.strip(),
         "sources": sources
     }
+
+# 5. Endpoint POST /api/rag/final-decision (Streaming SSE)
+@router.post("/final-decision")
+async def ask_final_decision_stream(request: SituationRequest):
+    """
+    Verdict final de l'expert CFO combinant ML, Risk et BCT (Streaming).
+    """
+    async def event_generator():
+        try:
+            situation = request.model_dump()
+            async for chunk in final_decision_pipeline.stream_decision(situation):
+                try:
+                    data = json.loads(chunk)
+                    if data.get("type") == "done":
+                        yield "data: [DONE]\n\n"
+                    else:
+                        yield f"data: {json.dumps(data)}\n\n"
+                except:
+                    yield f"data: {chunk}\n\n"
+        except Exception as e:
+            yield f"data: {json.dumps({'type': 'error', 'message': str(e)})}\n\n"
+            yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        event_generator(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+        }
+    )
 
 # 4. Endpoint GET /api/rag/status
 @router.get("/status")

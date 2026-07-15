@@ -15,6 +15,7 @@ def build_system_prompt() -> str:
     2. Sois précis et professionnel.
     3. Ne donne JAMAIS de conseil financier définitif. Ajoute toujours une mention que l'utilisateur doit consulter sa banque.
     4. Utilise les prévisions ML fournies pour étayer tes recommandations.
+    5. INTERDICTION de laisser des espaces vides (ex: ...), des parenthèses non remplies ou des placeholders. Chaque valeur doit être calculée ou estimée.
     """
 
 def build_rag_prompt(user_situation: Dict[str, Any], context_chunks: List[Dict[str, Any]], prediction_data: Dict[str, Any]) -> str:
@@ -60,13 +61,13 @@ def build_rag_prompt(user_situation: Dict[str, Any], context_chunks: List[Dict[s
     
     MISSION :
     1. ANALYSE QUANTITATIVE : Utilise le taux actuel ({prediction_data.get('current_rate')}) et la tendance ({prediction_data.get('trend')}) pour justifier l'urgence de la couverture.
-    2. FICHE TECHNIQUE DE COUVERTURE : Tu dois obligatoirement fournir un tableau ou une liste avec :
+    2. FICHE TECHNIQUE DE COUVERTURE : Tu dois fournir les détails suivants sans laisser de blancs :
        - INSTRUMENT : (ex: Change à terme classique / Option)
-       - MONTANT À COUVRIR : (Précise si tu conseilles de couvrir 100% ou une partie des {sit.get('amount_eur')} EUR).
-       - ÉCHÉANCE CIBLE : (Calcule la date ou le nombre de jours exact basé sur l'échéance de {sit.get('deadline_days')} jours).
-       - TAUX DE RÉFÉRENCE ML : ({prediction_data.get('current_rate')} TND/EUR).
-    3. MISE EN ŒUVRE : Détaille les étapes administratives (ex: remise du dossier de change, circulaire BCT applicable).
-    4. CALCUL D'IMPACT : Chiffre l'économie réalisée si le taux dérape de 5% par rapport à l'absence de couverture.
+       - MONTANT À COUVRIR : (Utilise tes propres calculs sur les {sit.get('amount_eur')} EUR de l'utilisateur).
+       - ÉCHÉANCE CIBLE : (Base-toi sur les {sit.get('deadline_days')} jours demandés).
+       - TAUX DE RÉFÉRENCE : {prediction_data.get('current_rate')} TND/EUR.
+    3. MISE EN ŒUVRE : Détaille les étapes administratives (remise du dossier, circulaire BCT).
+    4. CALCUL D'IMPACT : Calcule l'économie réalisée si le taux dérape de 5% par rapport à l'absence de couverture.
     
     Réponse structurée (Analyse des Risques, Fiche Technique, Guide d'Exécution, Impact Financier) :
     """

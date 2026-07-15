@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+/* On garde ta police et ton fond pour la cohérence */
+:root {
+  font-family: Inter, system-ui, Avenir, Helvetica, Arial, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color-scheme: light dark;
+  background-color: #f9f9f9;
+}
+
+body {
+  margin: 0;
+  display: flex;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+#root {
+  width: 100%;
+}
+
+/* Couleurs personnalisées version 4 */
+@theme {
+  --color-attijari-orange: #FF6B00;
+  --color-attijari-dark: #1A1A1A;
+  --color-expert-blue: #0A192F;
+}

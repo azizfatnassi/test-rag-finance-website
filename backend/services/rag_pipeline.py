@@ -66,6 +66,13 @@ class RAGPipeline:
             system_prompt = build_system_prompt()
             rag_prompt = build_rag_prompt(situation, chunks, prediction_data)
             
+            # DEBUG: niveau WARNING pour visibilite dans les logs
+            logger.warning(f"=== VALEURS ENVOYEES AU LLM ===")
+            logger.warning(f"current_rate={prediction_data.get('current_rate')} | trend={prediction_data.get('trend')} | confidence={prediction_data.get('confidence_score')} | amount={situation.get('amount_eur')} | deadline={situation.get('deadline_days')}")
+            
+            # DEBUG LOG : Pour voir ce que l'IA reçoit vraiment
+            logger.info(f"--- RAG PROMPT SENT TO LLM ---\n{rag_prompt}\n--- END PROMPT ---")
+            
             # 4. Appel LLM Streaming
             response = await self.client.chat.completions.create(
                 model=settings.LLM_MODEL,

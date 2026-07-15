@@ -31,7 +31,7 @@ class SimulationRequest(BaseModel):
     horizon: int = 4
     overrides: Dict[str, float]
 
-@router.get("/", response_model=PredictionResponse)
+@router.get("/predict", response_model=PredictionResponse)
 async def predict(horizon: int = Query(4, ge=1, le=12), model: str = "hybrid"):
     """Lance les prédictions TND/EUR. Option model: hybrid, arima, prophet_std, all."""
     if data_service.df is None or data_service.df.empty:

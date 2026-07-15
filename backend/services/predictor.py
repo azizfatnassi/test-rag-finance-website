@@ -77,7 +77,7 @@ class PredictorService:
         self._load_model('arima')
         
         # État actuel
-        price = float(df['Price'].iloc[-1])
+        price = float(df['tnd_eur'].iloc[-1])
         last_date = pd.to_datetime(df['date'].iloc[-1])
         
         # 1. Baseline ARIMA (Diff Price level)
@@ -148,7 +148,7 @@ class PredictorService:
             window = df.tail(lookback).copy()
             
             # Calcul des Log-Returns (Clé de la réussite)
-            window['log_return'] = np.log(window['Price'] / window['Price'].shift(1))
+            window['log_return'] = np.log(window['tnd_eur'] / window['tnd_eur'].shift(1))
             window = window.fillna(0)
             
             data_map = {
