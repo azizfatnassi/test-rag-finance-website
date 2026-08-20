@@ -17,10 +17,18 @@ class FinalDecisionPipeline:
     Combine ML, Calculs Quantitatifs et Analyse Réglementaire (BCT).
     """
     def __init__(self):
-        self.client = AsyncOpenAI(
-            base_url=f"{settings.OLLAMA_BASE_URL}/v1",
-            api_key="ollama"
-        )
+        if settings.GROQ_API_KEY and settings.GROQ_API_KEY != "your_groq_api_key_here":
+            logger.info("Initializing FinalDecisionPipeline with Groq API Client")
+            self.client = AsyncOpenAI(
+                base_url="https://api.groq.com/openai/v1",
+                api_key=settings.GROQ_API_KEY
+            )
+        else:
+            logger.info("Initializing FinalDecisionPipeline with Local Ollama Client")
+            self.client = AsyncOpenAI(
+                base_url=f"{settings.OLLAMA_BASE_URL}/v1",
+                api_key="ollama"
+            )
 
     async def stream_decision(self, situation: Dict[str, Any]) -> AsyncGenerator[str, None]:
         """
@@ -35,10 +43,17 @@ class FinalDecisionPipeline:
             
             # Tasks
             data_df = await asyncio.to_thread(lambda: data_service.df)
-            prediction_task = asyncio.to_thread(predictor_service.predict, data_df, horizon=4)
+            # Fix #6 : horizon ML dynamique basé sur l'échéance réelle de l'utilisateur
+            # Conversion jours → semaines, clampé entre 1 et 12 (limite du modèle)
+            horizon_weeks = max(1, min(deadline // 7, 12))
+            prediction_task = asyncio.to_thread(predictor_service.predict, data_df, horizon=horizon_weeks)
             
-            # On lance les recherches BCT
-            query = f"couverture risque de change import export forward circulaire BCT"
+            # Fix #3 : requête dynamique selon le profil et l'horizon
+            profile = situation.get('profile', 'importateur')
+            query = (
+                f"{profile} couverture risque de change import export "
+                f"forward {deadline} jours circulaire BCT stratégie TND EUR"
+            )
             chunks_task = retriever.search(query, top_k=5)
             
             # On attend les premiers résultats

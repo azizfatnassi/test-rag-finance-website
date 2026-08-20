@@ -62,7 +62,7 @@ def run_ingestion():
         
         for i, chunk_text in enumerate(chunks):
             chunk_id = f"{filename}_{i}"
-            embedding = retriever.embed(chunk_text)
+            embedding = retriever.embed_sync(chunk_text)
             
             ids.append(chunk_id)
             embeddings.append(embedding)
@@ -73,13 +73,28 @@ def run_ingestion():
                 "doc_type": doc_type
             })
             
-        # Insertion par lots dans ChromaDB
-        collection.add(
-            ids=ids,
-            embeddings=embeddings,
-            metadatas=metadatas,
-            documents=documents
-        )
+        # Fix #5 : Vérification des IDs existants pour éviter les doublons
+        existing = collection.get(ids=ids)
+        existing_ids = set(existing['ids']) if existing['ids'] else set()
+        
+        new_ids, new_embeddings, new_docs, new_metas = [], [], [], []
+        for i, chunk_id in enumerate(ids):
+            if chunk_id not in existing_ids:
+                new_ids.append(ids[i])
+                new_embeddings.append(embeddings[i])
+                new_docs.append(documents[i])
+                new_metas.append(metadatas[i])
+        
+        if new_ids:
+            # Insertion par lots dans ChromaDB
+            collection.add(
+                ids=new_ids,
+                embeddings=new_embeddings,
+                metadatas=new_metas,
+                documents=new_docs
+            )
+        else:
+            print(f"  → Aucun nouveau chunk pour {filename} (déjà indexé)")
         
         doc_count += 1
         chunk_total += len(chunks)

@@ -37,12 +37,22 @@ class RAGRetriever:
             raise
 
     def embed_sync(self, text: str) -> List[float]:
-        """Génération d'embedding (synchrone)."""
+        """Génération d'embedding via Ollama (synchrone).
+        
+        IMPORTANT: Ollama doit être actif localement pour les embeddings.
+        Les embeddings sont séparés du LLM de génération (qui peut être Groq/cloud).
+        """
         try:
             response = ollama.embeddings(model=self.model, prompt=text)
             return response['embedding']
+        except ConnectionRefusedError:
+            logger.error(
+                "❌ Ollama n'est pas démarré ! Pour lancer Ollama : 'ollama serve'. "
+                "Les embeddings nécessitent Ollama même si Groq est utilisé pour la génération."
+            )
+            return []
         except Exception as e:
-            logger.error(f"Ollama Embedding Error: {e}")
+            logger.error(f"Ollama Embedding Error ({type(e).__name__}): {e}")
             return []
 
     def retrieve_sync(self, query: str, n_results: int = 4) -> List[Dict[str, Any]]:

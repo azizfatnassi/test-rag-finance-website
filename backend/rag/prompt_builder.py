@@ -21,54 +21,60 @@ def build_system_prompt() -> str:
 def build_rag_prompt(user_situation: Dict[str, Any], context_chunks: List[Dict[str, Any]], prediction_data: Dict[str, Any]) -> str:
     """
     Construit le prompt utilisateur final en injectant les données de contexte et de prédiction.
+    Fix #4 : Pas de templates à trous — toutes les valeurs sont pré-calculées et injectées directement.
     """
     # 1. Formater le contexte (avec limitation de sécurité)
     context_text = ""
     for i, chunk in enumerate(context_chunks):
         source = chunk['metadata'].get('source', 'Inconnue')
-        # Limiter chaque chunk à 1500 caractères pour éviter la saturation de contexte
         text = chunk['text'][:1500] + "..." if len(chunk['text']) > 1500 else chunk['text']
         context_text += f"[{i+1}] (Source: {source}): {text}\n\n"
         
-    # 2. Formater la situation utilisateur
+    # 2. Extraire les données utilisateur
     sit = user_situation
-    user_context = f"""
-    SITUATION DE L'UTILISATEUR :
-    - Profil : {sit.get('profile', 'Non spécifié')}
-    - Montant : {sit.get('amount_eur', 0)} EUR
-    - Échéance : {sit.get('deadline_days', 30)} jours
-    - Paire : {sit.get('currency_pair', 'TND/EUR')}
-    """
+    profile = sit.get('profile', 'importateur')
+    amount = sit.get('amount_eur', 0)
+    deadline = sit.get('deadline_days', 30)
+    current_rate = prediction_data.get('current_rate', 'N/A')
+    trend = prediction_data.get('trend', 'stable')
+    confidence_pct = round(prediction_data.get('confidence_score', 0) * 100, 1)
     
-    # 3. Formater les prévisions ML
-    ml_context = f"""
-    PRÉVISIONS DU MODÈLE ML (Horizon {prediction_data.get('horizon', 4)} semaines) :
-    - Taux actuel : {prediction_data.get('current_rate')} TND/EUR
-    - Tendance : {prediction_data.get('trend')}
-    - Confiance : {prediction_data.get('confidence_score', 0) * 100}%
-    """
+    # 3. Calculs dérivés pré-calculés (pas de blancs possibles)
+    exposure_tnd = round(float(amount) * float(current_rate), 0) if current_rate != 'N/A' else 'N/A'
+    risk_5pct = round(float(amount) * float(current_rate) * 0.05, 0) if current_rate != 'N/A' else 'N/A'
     
-    # 4. Prompt final
+    # 4. Prompt final — style instruction positive, pas de placeholder
     prompt = f"""
-    Voici les informations pour ton analyse :
-    
-    {user_context}
-    
-    {ml_context}
-    
-    CONTEXTE DOCUMENTAIRE :
+    DONNÉES DE LA SITUATION (À UTILISER TELLES QUELLES DANS TA RÉPONSE) :
+    - Profil : {profile}
+    - Montant : {amount} EUR (soit environ {exposure_tnd} TND au cours actuel)
+    - Échéance : {deadline} jours
+    - Taux actuel : {current_rate} TND/EUR
+    - Tendance du marché : {trend}
+    - Confiance du modèle ML : {confidence_pct}%
+    - Risque estimé (±5%) : {risk_5pct} TND
+
+    CONTEXTE RÉGLEMENTAIRE BCT :
     {context_text}
-    
-    MISSION :
-    1. ANALYSE QUANTITATIVE : Utilise le taux actuel ({prediction_data.get('current_rate')}) et la tendance ({prediction_data.get('trend')}) pour justifier l'urgence de la couverture.
-    2. FICHE TECHNIQUE DE COUVERTURE : Tu dois fournir les détails suivants sans laisser de blancs :
-       - INSTRUMENT : (ex: Change à terme classique / Option)
-       - MONTANT À COUVRIR : (Utilise tes propres calculs sur les {sit.get('amount_eur')} EUR de l'utilisateur).
-       - ÉCHÉANCE CIBLE : (Base-toi sur les {sit.get('deadline_days')} jours demandés).
-       - TAUX DE RÉFÉRENCE : {prediction_data.get('current_rate')} TND/EUR.
-    3. MISE EN ŒUVRE : Détaille les étapes administratives (remise du dossier, circulaire BCT).
-    4. CALCUL D'IMPACT : Calcule l'économie réalisée si le taux dérape de 5% par rapport à l'absence de couverture.
-    
-    Réponse structurée (Analyse des Risques, Fiche Technique, Guide d'Exécution, Impact Financier) :
+
+    MISSION — Rédige une analyse structurée en 4 sections :
+
+    1. ANALYSE DES RISQUES
+    Explique pourquoi un {profile} avec {amount} EUR à {deadline} jours est exposé avec le taux à {current_rate}.
+    La tendance {trend} signifie-t-elle qu'il faut agir vite ou attendre ?
+
+    2. FICHE TECHNIQUE RECOMMANDÉE
+    Nomme l'instrument de couverture le plus adapté (change à terme ou option).
+    Précise le montant à couvrir ({amount} EUR), l'échéance ({deadline} jours), et le taux de référence ({current_rate}).
+
+    3. GUIDE D'EXÉCUTION BCT
+    Décris les étapes concrètes pour mettre en place cette couverture en Tunisie (documents, banque, circulaire BCT).
+    Cite les sources [1], [2] du contexte si elles concernent le sujet.
+
+    4. IMPACT FINANCIER
+    Calcule combien l'entreprise économise si le taux dérape de 5%.
+    Utilise : {amount} EUR × {current_rate} × 5% = {risk_5pct} TND de risque à éliminer.
+
+    Réponse complète ci-dessous :
     """
     return prompt

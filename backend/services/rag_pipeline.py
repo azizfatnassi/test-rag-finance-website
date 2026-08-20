@@ -23,11 +23,18 @@ class RAGPipeline:
         self.predictor = predictor_service
         self.data_service = data_service
         
-        # Client OpenAI asynchrone pour Ollama
-        self.client = AsyncOpenAI(
-            base_url=f"{settings.OLLAMA_BASE_URL}/v1",
-            api_key="ollama"
-        )
+        if settings.GROQ_API_KEY and settings.GROQ_API_KEY != "your_groq_api_key_here":
+            logger.info("Initializing RAGPipeline with Groq API Client")
+            self.client = AsyncOpenAI(
+                base_url="https://api.groq.com/openai/v1",
+                api_key=settings.GROQ_API_KEY
+            )
+        else:
+            logger.info("Initializing RAGPipeline with Local Ollama Client")
+            self.client = AsyncOpenAI(
+                base_url=f"{settings.OLLAMA_BASE_URL}/v1",
+                api_key="ollama"
+            )
 
     async def get_predictions(self, df: pd.DataFrame, horizon: int) -> Dict[str, Any]:
         """Exécute la prévision ML dans un thread séparé."""
@@ -42,7 +49,14 @@ class RAGPipeline:
             yield "🔎📊 Étape 1/2 : Analyse documentaire et calcul des prévisions ML en simultané...\n\n"
             
             # On prépare les tâches mais on ne les attend pas encore
-            query = f"{situation.get('profile', 'utilisateur')} stratégie couverture change TND EUR"
+            # Fix #3 : requête dynamique selon le profil, le montant et l'horizon
+            profile = situation.get('profile', 'importateur')
+            amount = situation.get('amount_eur', 0)
+            deadline = situation.get('deadline_days', 30)
+            query = (
+                f"{profile} stratégie couverture risque de change TND EUR "
+                f"montant {amount} EUR échéance {deadline} jours forward BCT circulaire"
+            )
             
             if simulation_data:
                 # Si simulation fournie, on ne fait que la recherche

@@ -12,13 +12,22 @@ class Settings(BaseSettings):
     
     # Optional OpenAI (au cas où)
     OPENAI_API_KEY: str = ""
+
+    # Groq API
+    GROQ_API_KEY: str = ""
     
     CHROMA_PERSIST_DIR: str = os.path.join(BASE_DIR, "chroma_db")
     MODELS_DIR: str = os.path.join(BASE_DIR, "models")
     DATA_DIR: str = os.path.join(BASE_DIR, "data")
     KB_DIR: str = os.path.join(BASE_DIR, "knowledge_base")
-    CORS_ORIGINS: List[str] = ["http://localhost:5173"]
+    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:5173"]
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(
+            os.path.join(os.path.dirname(BASE_DIR), ".env"),
+            os.path.join(BASE_DIR, ".env")
+        ),
+        extra="ignore"
+    )
 
 settings = Settings()
